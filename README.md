@@ -1,6 +1,6 @@
-# CV-ATS
+# EZ-Jobs
 
-Tailor your CV to a specific job description and ship a single-column, ATS-safe DOCX + PDF — in about 30 seconds.
+A JD-aware CV tailoring tool. Paste a job description, upload your CV, and get back a single-column, ATS-safe DOCX + PDF rewritten for that specific role — in about 30 seconds.
 
 I built this after spending months applying to internships and not getting shortlisted for interviews. After enough rejections it stopped feeling like a content problem and started feeling like a *parsing* problem: most companies use ATS software that pre-filters CVs based on keyword matches, and a fancy two-column resume template can quietly tank that match score before a human ever sees it.
 
