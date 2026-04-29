@@ -10,6 +10,7 @@ Run:
 
 from __future__ import annotations
 
+import os
 import tempfile
 from pathlib import Path
 
@@ -48,13 +49,23 @@ def _score_card(label: str, value: int):
     )
 
 
-def _save_uploaded(uploaded) -> Path:
+def _parse_uploaded(uploaded) -> dict:
+    """Write the upload to a temp file just long enough to parse it, then delete it.
+
+    Privacy: the user's CV never persists outside RAM after this returns.
+    """
     suffix = Path(uploaded.name).suffix
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
-    tmp.write(uploaded.read())
-    tmp.flush()
-    tmp.close()
-    return Path(tmp.name)
+    try:
+        tmp.write(uploaded.read())
+        tmp.flush()
+        tmp.close()
+        return parse_cv(tmp.name)
+    finally:
+        try:
+            os.unlink(tmp.name)
+        except OSError:
+            pass
 
 
 def _bullet_list(items: list[str], empty: str = "—") -> str:
@@ -150,8 +161,7 @@ def main():
 
     if "cv" not in st.session_state or st.session_state.get("cv_name") != uploaded.name:
         with st.spinner("Parsing CV…"):
-            tmp = _save_uploaded(uploaded)
-            st.session_state["cv"] = parse_cv(str(tmp))
+            st.session_state["cv"] = _parse_uploaded(uploaded)
             st.session_state["cv_name"] = uploaded.name
 
     cv = st.session_state["cv"]

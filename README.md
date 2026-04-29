@@ -71,6 +71,16 @@ For each job you apply to:
 - Hard rules Claude Code must follow (no fabrication, preserve dates/companies/titles, etc.)
 - A ready-to-paste prompt at the end with the exact filenames the brief uses
 
+## Privacy
+
+Your CV contains personal info (name, email, phone, links) so the project is set up to keep all of it local:
+
+- **No outbound API calls.** Nothing leaves your machine. The Streamlit server defaults to `localhost` only.
+- **Uploaded CVs are parsed in a temp file that's deleted immediately after parsing.** Nothing persists in `Temp/` once the parse finishes.
+- **`.gitignore` blocks every `*.docx`, `*.pdf`, `brief_*.md`, and `cv_*.docx`** anywhere in the repo, so you can't accidentally `git add .` your real CV. Use `samples/`, `output/`, or `workspace/` (also ignored) if you want a local-only spot to drop test files.
+- **Keep your Claude Code workspace folder OUTSIDE this repo** (e.g. `~/Documents/Job-Applications/`). The brief is a regular file download — save it wherever you want.
+- If you screenshot the app for a portfolio, mask the contact line.
+
 ## What it deliberately does not do
 
 - Apply to jobs for you / scrape job boards
