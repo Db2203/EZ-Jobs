@@ -22,8 +22,8 @@ HARD_RULES = """
 3. **Only inject a missing keyword/skill if existing wording credibly supports it.** If the JD asks for "Kubernetes" and the candidate has only mentioned "Docker", do NOT add Kubernetes — flag it as an honest gap instead.
 4. **Tone:** confident, concrete, recruiter-friendly. Past tense for past roles, present tense for current. No personal pronouns. No fluff ("results-oriented professional").
 5. **Each bullet:** start with a strong action verb, describe scope/method, end with measurable impact when the source bullet has impact data. 1–2 lines.
-6. **Order sections** so the most JD-relevant ones come first.
-7. **Output a single-column ATS-safe DOCX:** Calibri, no tables, no images, no text boxes, no headers/footers. Standard section names (Summary, Skills, Experience, Projects, Education).
+6. **Preserve the source CV's formatting exactly.** Make a byte-for-byte copy of the source DOCX with `shutil.copy()` first, then open the COPY with python-docx and edit `run.text` on existing paragraphs. Never recreate the file from scratch. Every paragraph style, font, color, font size, spacing, bullet character, table, column, header/footer, and section structure must remain identical to the original. The output should look visually identical to the input — only the text content changes.
+7. **Don't reorder.** Do not move paragraphs, bullets, sections, or tables. Don't add or remove paragraphs unless absolutely necessary. For skill additions, append to the existing skills paragraph rather than creating new ones.
 """.strip()
 
 
@@ -85,17 +85,6 @@ def _md_list(items: list[str], empty: str = "_(none)_") -> str:
     return "\n".join(f"- {item}" for item in items)
 
 
-def _section_order_recommendation(cv: dict, jd: dict) -> list[str]:
-    has_experience = bool(cv.get("experience"))
-    has_projects = bool(cv.get("projects"))
-    seniority = (jd.get("seniority") or "").lower()
-    is_early_career = seniority in {"intern", "junior", "unspecified"} and not has_experience
-
-    if is_early_career and has_projects:
-        return ["summary", "skills", "projects", "experience", "education"]
-    return ["summary", "skills", "experience", "projects", "education"]
-
-
 def build_brief(
     cv: dict,
     jd: dict,
@@ -110,7 +99,6 @@ def build_brief(
 
     surface_required, honest_gaps = _split_missing_required(cv, score_report.missing_required_skills)
     weak_bullets = score_report.weak_bullets
-    section_order = _section_order_recommendation(cv, jd)
 
     lines: list[str] = []
 
@@ -201,11 +189,6 @@ def build_brief(
             lines.append("")
     lines.append("")
 
-    lines.append("## Recommended section order")
-    lines.append("")
-    lines.append(" → ".join(s.capitalize() for s in section_order))
-    lines.append("")
-
     lines.append("## Hard rules for Claude Code (do not break)")
     lines.append("")
     lines.append(HARD_RULES)
@@ -217,11 +200,23 @@ def build_brief(
     lines.append("")
     lines.append("```")
     lines.append(
-        f"Read {basename}.md and my CV at ./{cv_filename}. Rewrite my CV addressing every item in the brief, "
-        f"following all hard rules. Output the rewritten CV to ./{output_docx_name} as a single-column "
-        f"ATS-safe DOCX (Calibri, no tables, no images, standard section headings: "
-        f"{', '.join(s.capitalize() for s in section_order)}). "
-        "Before saving, list every change you made and flag anything you couldn't address without fabrication."
+        f"Read {basename}.md and my CV at ./{cv_filename}. Apply the rewrites from the brief while "
+        f"preserving the source CV's exact visual formatting.\n\n"
+        f"Recipe (use python-docx — install with `pip install python-docx` if missing):\n"
+        f"1. `import shutil; shutil.copy('{cv_filename}', '{output_docx_name}')` — make a byte-for-byte "
+        f"copy first. Do NOT create a docx from scratch.\n"
+        f"2. Open ONLY the copy: `from docx import Document; doc = Document('{output_docx_name}')`.\n"
+        f"3. Walk paragraphs (and paragraphs inside tables / sections). For each weak bullet listed in the "
+        f"brief, find the matching paragraph by fuzzy-matching the first ~40 chars of the original text. "
+        f"Edit `run.text` on existing runs only — preserve every paragraph style, font, color, size, "
+        f"spacing, bullet character, table, column, header, and section structure exactly.\n"
+        f"4. For skill additions, append to the existing Skills paragraph (don't add new paragraphs).\n"
+        f"5. Do NOT reorder paragraphs, sections, or tables. Do NOT add or remove paragraphs unless "
+        f"absolutely necessary.\n"
+        f"6. `doc.save('{output_docx_name}')`. Then list every text replacement you made plus any honest "
+        f"gaps you refused to fake.\n\n"
+        f"The output should be visually indistinguishable from the original when opened in Word — only "
+        f"the words change."
     )
     lines.append("```")
     lines.append("")
