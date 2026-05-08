@@ -45,6 +45,11 @@ DEVOPS_AND_CLOUD = [
     "eks", "ecs", "fargate", "vpc", "vault",
 ]
 
+PLATFORMS = [
+    "windows", "macos", "ios", "android", "linux desktop", "win32", "wpf",
+    ".net", ".net core", "uwp", "electron",
+]
+
 DATABASES = [
     "mysql", "postgresql", "postgres", "mongodb", "redis", "sqlite", "oracle",
     "sql server", "mariadb", "cassandra", "couchdb", "neo4j", "firebase",
@@ -74,7 +79,7 @@ SOFT_SKILLS = [
 
 CANONICAL_SKILLS = sorted(set(
     PROGRAMMING_LANGUAGES + WEB_FRAMEWORKS + DATA_AND_ML + DEVOPS_AND_CLOUD
-    + DATABASES + TOOLS + METHODOLOGIES + SOFT_SKILLS
+    + PLATFORMS + DATABASES + TOOLS + METHODOLOGIES + SOFT_SKILLS
 ))
 
 ALIASES = {

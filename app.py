@@ -18,6 +18,7 @@ import streamlit as st
 
 from briefer import brief_basename, build_brief
 from jd_analyzer import analyze_jd
+from jd_cleaner import clean_jd
 from parser import parse_cv
 from scorer import score
 
@@ -147,6 +148,37 @@ def render_gaps(report):
                 st.markdown(f"- {b}")
 
 
+def render_jd_cleanup_panel(meta: dict, cleaned_text: str):
+    dups = meta.get("duplicates_removed", 0)
+    sections = meta.get("sections_dropped", []) or []
+    legalese = meta.get("legalese_paragraphs_removed", 0)
+    o_chars = meta.get("original_chars", 0)
+    c_chars = meta.get("cleaned_chars", 0)
+
+    if dups == 0 and not sections and legalese == 0:
+        return  # nothing to show — JD was already clean
+
+    saved = max(0, o_chars - c_chars)
+    pct = int((saved / o_chars) * 100) if o_chars else 0
+    headline = (
+        f"Cleaned the JD before analysis — removed {dups} duplicate paragraph(s), "
+        f"{len(sections)} boilerplate section(s), {legalese} legalese paragraph(s) "
+        f"({saved} chars / {pct}%)."
+    )
+    with st.expander("JD cleaning summary", expanded=False):
+        st.write(headline)
+        if sections:
+            st.markdown("**Sections dropped:**")
+            for s in sections:
+                st.markdown(f"- {s}")
+        st.caption(
+            "If anything important was dropped, paste a manually-trimmed JD instead. "
+            "The cleaner does not invent or invert anything — only removes noise."
+        )
+        with st.expander("Cleaned JD text the analyzer used", expanded=False):
+            st.code(cleaned_text or "(empty)", language="markdown")
+
+
 def main():
     sidebar()
     st.title("EZ-Jobs · CV-to-JD analyser")
@@ -165,8 +197,11 @@ def main():
             st.session_state["cv_name"] = uploaded.name
 
     cv = st.session_state["cv"]
-    jd = analyze_jd(jd_text)
+    cleaned_jd_text, cleanup_meta = clean_jd(jd_text)
+    jd = analyze_jd(cleaned_jd_text)
     report = score(cv, jd)
+
+    render_jd_cleanup_panel(cleanup_meta, cleaned_jd_text)
 
     st.markdown("### 2 · ATS score")
     render_score_panel(report)
