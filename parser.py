@@ -16,7 +16,9 @@ Output schema:
 from __future__ import annotations
 
 import re
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import pdfplumber
 from docx import Document
@@ -304,6 +306,26 @@ def _build_cv_from_sections(
     return cv
 
 
+def _docx_page_count(path: Path) -> int | None:
+    """Read the page count Word last wrote into docProps/app.xml.
+
+    Returns None if the property is missing — common when the DOCX was
+    created by python-docx (or another tool) and never opened in Word.
+    """
+    try:
+        with zipfile.ZipFile(str(path)) as z:
+            with z.open("docProps/app.xml") as f:
+                root = ET.parse(f).getroot()
+        ns = {"ep": "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"}
+        elem = root.find("ep:Pages", ns)
+        if elem is not None and elem.text and elem.text.strip().isdigit():
+            n = int(elem.text)
+            return n if n > 0 else None
+    except (KeyError, zipfile.BadZipFile, ET.ParseError, OSError):
+        return None
+    return None
+
+
 def _parse_docx(path: Path) -> dict:
     doc = Document(str(path))
     lines: list[str] = []
@@ -323,13 +345,17 @@ def _parse_docx(path: Path) -> dict:
         )
 
     sections = _split_into_sections(lines, bold_flags)
-    return _build_cv_from_sections(sections, lines, source=str(path), warnings=warnings)
+    cv = _build_cv_from_sections(sections, lines, source=str(path), warnings=warnings)
+    cv["_meta"]["source_pages"] = _docx_page_count(path)
+    return cv
 
 
 def _parse_pdf(path: Path) -> dict:
     lines: list[str] = []
     warnings: list[str] = []
+    page_count: int = 0
     with pdfplumber.open(str(path)) as pdf:
+        page_count = len(pdf.pages)
         for page in pdf.pages:
             words = page.extract_words(use_text_flow=True) or []
             if words:
@@ -347,7 +373,9 @@ def _parse_pdf(path: Path) -> dict:
 
     bold_flags = [False] * len(lines)
     sections = _split_into_sections(lines, bold_flags)
-    return _build_cv_from_sections(sections, lines, source=str(path), warnings=list(dict.fromkeys(warnings)))
+    cv = _build_cv_from_sections(sections, lines, source=str(path), warnings=list(dict.fromkeys(warnings)))
+    cv["_meta"]["source_pages"] = page_count or None
+    return cv
 
 
 def cv_to_text(cv: dict) -> str:

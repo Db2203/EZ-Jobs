@@ -24,6 +24,7 @@ HARD_RULES = """
 5. **Each bullet:** start with a strong action verb, describe scope/method, end with measurable impact when the source bullet has impact data. 1–2 lines.
 6. **Preserve the source CV's formatting exactly.** Make a byte-for-byte copy of the source DOCX with `shutil.copy()` first, then open the COPY with python-docx and edit `run.text` on existing paragraphs. Never recreate the file from scratch. Every paragraph style, font, color, font size, spacing, bullet character, table, column, header/footer, and section structure must remain identical to the original. The output should look visually identical to the input — only the text content changes.
 7. **Don't reorder.** Do not move paragraphs, bullets, sections, or tables. Don't add or remove paragraphs unless absolutely necessary. For skill additions, append to the existing skills paragraph rather than creating new ones.
+8. **Preserve page count and stay within a length budget.** The output must have the same page count as the source. Each rewritten run's text must be ≤ 1.15× the character count of the original run; aim for ±5%. When in doubt, prefer the shorter, punchier rewrite — recruiters reward concision. If a JD-critical keyword genuinely needs an extra word and pushes a paragraph over budget, tighten a less-JD-relevant paragraph in the same section to compensate (still no whole-paragraph deletions).
 """.strip()
 
 
@@ -106,9 +107,13 @@ def build_brief(
     lines.append("")
     lines.append(f"_Generated {when.strftime('%Y-%m-%d %H:%M:%S')}_")
     lines.append("")
+    source_pages = cv.get("_meta", {}).get("source_pages")
+    pages_label = f"{source_pages}" if isinstance(source_pages, int) and source_pages > 0 else "unknown"
+
     lines.append(f"- **Role:** {jd.get('role_title') or '—'}")
     lines.append(f"- **Seniority signal:** {jd.get('seniority') or 'unspecified'}")
     lines.append(f"- **Source CV:** `{cv_filename}`")
+    lines.append(f"- **Source CV pages:** {pages_label}")
     lines.append(f"- **Current ATS score:** **{score_report.overall}/100**")
     lines.append("")
 
@@ -198,10 +203,22 @@ def build_brief(
     lines.append("")
     lines.append("Open Claude Code (`claude`) inside the folder containing this brief and your CV file, then paste:")
     lines.append("")
+    if isinstance(source_pages, int) and source_pages > 0:
+        page_constraint = (
+            f"The source CV is **{source_pages} page(s)** — your rewrite must stay at "
+            f"{source_pages} page(s)."
+        )
+    else:
+        page_constraint = (
+            "The source page count couldn't be detected — keep each paragraph close to its "
+            "original length to avoid layout drift."
+        )
+
     lines.append("```")
     lines.append(
         f"Read {basename}.md and my CV at ./{cv_filename}. Apply the rewrites from the brief while "
-        f"preserving the source CV's exact visual formatting.\n\n"
+        f"preserving the source CV's exact visual formatting AND its page count. "
+        f"{page_constraint}\n\n"
         f"Recipe (use python-docx — install with `pip install python-docx` if missing):\n"
         f"1. `import shutil; shutil.copy('{cv_filename}', '{output_docx_name}')` — make a byte-for-byte "
         f"copy first. Do NOT create a docx from scratch.\n"
@@ -210,13 +227,17 @@ def build_brief(
         f"brief, find the matching paragraph by fuzzy-matching the first ~40 chars of the original text. "
         f"Edit `run.text` on existing runs only — preserve every paragraph style, font, color, size, "
         f"spacing, bullet character, table, column, header, and section structure exactly.\n"
-        f"4. For skill additions, append to the existing Skills paragraph (don't add new paragraphs).\n"
-        f"5. Do NOT reorder paragraphs, sections, or tables. Do NOT add or remove paragraphs unless "
-        f"absolutely necessary.\n"
-        f"6. `doc.save('{output_docx_name}')`. Then list every text replacement you made plus any honest "
-        f"gaps you refused to fake.\n\n"
-        f"The output should be visually indistinguishable from the original when opened in Word — only "
-        f"the words change."
+        f"4. **Length budget:** each rewritten run's text must be ≤ 1.15× the original's character count "
+        f"(aim for ±5%). When in doubt, prefer the shorter, punchier rewrite — recruiters reward concision.\n"
+        f"5. If a JD-critical keyword genuinely needs an extra word and pushes a paragraph over budget, "
+        f"tighten a less-JD-relevant paragraph in the same section to compensate. Never delete whole "
+        f"paragraphs.\n"
+        f"6. For skill additions, append to the existing Skills paragraph using comma separation "
+        f"(don't add new lines or paragraphs).\n"
+        f"7. Do NOT reorder paragraphs, sections, or tables.\n"
+        f"8. `doc.save('{output_docx_name}')`. Then for each paragraph you touched, print "
+        f"`original_length → new_length (% delta)` so the user can verify the budget was respected. "
+        f"Also list any honest gaps you refused to fake."
     )
     lines.append("```")
     lines.append("")
