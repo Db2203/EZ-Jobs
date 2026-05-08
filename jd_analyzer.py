@@ -64,6 +64,52 @@ team teams role roles work working ability strong excellent good experience year
 
 WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9+#.\-]{1,}")
 
+# Tokens that look like keywords but are JD metadata or company puffery, not
+# things a candidate can credibly add to their CV. Filtered AFTER unigram/bigram
+# extraction so we don't break bigram detection (e.g. "data engineer" still works
+# even though "engineer" alone is in this set).
+_NOISE_UNIGRAMS = {
+    # Generic role / org nouns
+    "engineer", "engineers", "developer", "developers",
+    "scientist", "scientists", "analyst", "analysts",
+    "intern", "interns", "internship", "internships",
+    "candidate", "candidates", "applicant", "applicants",
+    "position", "positions", "opportunity", "opportunities",
+    "company", "companies", "people", "everyone", "everyday",
+    "responsibility", "responsibilities", "qualification", "qualifications",
+    "requirement", "requirements", "duty", "duties",
+    # Generic degree nouns
+    "bachelor", "bachelors", "master", "masters", "phd", "degree", "degrees",
+    "graduate", "graduates", "graduation", "undergraduate",
+    # Common big-tech / consulting company names that often appear in JDs
+    "amazon", "microsoft", "google", "meta", "facebook", "apple", "openai",
+    "anthropic", "netflix", "uber", "airbnb", "tesla", "salesforce",
+    "oracle", "ibm", "intel", "nvidia", "samsung", "sony",
+    "deloitte", "accenture", "tcs", "infosys", "wipro", "cognizant", "capgemini",
+    "stripe", "shopify", "atlassian", "twilio",
+}
+
+# Bigrams that always read as JD-fragment noise rather than skills.
+_NOISE_BIGRAMS = {
+    "science computer",      # broken n-gram from "Computer Science, Computer Engineering"
+    "engineering related",   # broken n-gram from "engineering, or related field"
+    "related field", "related fields", "or related",
+    "computer science",      # degree field — almost never a literal CV-keyword gap worth flagging
+    "computer engineering",
+    "internship maximum", "internship minimum",
+}
+
+
+def _is_noise_keyword(term: str) -> bool:
+    if term in _NOISE_BIGRAMS:
+        return True
+    parts = term.split()
+    if len(parts) == 1 and parts[0] in _NOISE_UNIGRAMS:
+        return True
+    if len(parts) > 1 and all(p in _NOISE_UNIGRAMS for p in parts):
+        return True
+    return False
+
 
 def _split_into_subsections(text: str) -> dict[str, str]:
     """Split JD by visible section markers; everything before the first marker is 'overview'."""
@@ -138,6 +184,8 @@ def _keyword_weights(text: str, top_k: int = 30) -> list[tuple[str, float]]:
         if term in seen:
             continue
         seen.add(term)
+        if _is_noise_keyword(term):
+            continue
         out.append((term, w))
         if len(out) >= top_k:
             break

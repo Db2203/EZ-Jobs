@@ -139,3 +139,15 @@ def find_skills(text: str) -> set[str]:
         if pattern.search(text):
             found.add(canonical)
     return found
+
+
+_SOFT_SKILLS_SET = {canonicalize(s) for s in SOFT_SKILLS}
+
+
+def find_hard_skills(text: str) -> set[str]:
+    """Like find_skills, but excludes soft skills (leadership, communication, etc).
+
+    Useful when deciding whether a section has 'real' technical content vs.
+    just a perks/about-us paragraph that happens to mention soft skills.
+    """
+    return find_skills(text) - _SOFT_SKILLS_SET

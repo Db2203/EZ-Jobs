@@ -120,21 +120,37 @@ def _format_quality(cv: dict) -> tuple[int, list[str]]:
 
 
 def _bullet_quality(cv: dict) -> tuple[int, list[str]]:
+    """Score and weak-list bullets.
+
+    A bullet that starts with an action verb AND contains a number is "ideal" (1.0).
+    Action-without-metric and metric-without-action both get partial credit so a
+    student CV with strong verbs but no hard numbers doesn't score 0/100. Only
+    bullets with truly weak openers ("responsible for…", "worked on…") or with
+    neither an action verb nor a metric are flagged for rewriting.
+    """
     bullets = all_bullets(cv)
     if not bullets:
         return 0, []
     weak: list[str] = []
-    strong = 0
+    score_sum = 0.0
     for b in bullets:
         first = re.split(r"\s+", b.strip(), maxsplit=1)[0].lower().rstrip(",.")
         has_action = first in ACTION_VERBS
         has_number = bool(NUM_RE.search(b))
         is_weak_opener = first in WEAK_OPENERS
-        if has_action and has_number:
-            strong += 1
-        elif is_weak_opener or (not has_action and not has_number):
+        if is_weak_opener:
             weak.append(b)
-    score = int(round((strong / len(bullets)) * 100))
+            continue
+        if has_action and has_number:
+            score_sum += 1.0
+        elif has_action:
+            score_sum += 0.6
+        elif has_number:
+            score_sum += 0.4
+            weak.append(b)
+        else:
+            weak.append(b)
+    score = int(round((score_sum / len(bullets)) * 100))
     return score, weak
 
 

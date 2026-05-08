@@ -13,10 +13,10 @@ from __future__ import annotations
 
 import re
 
-from skills_db import find_skills
+from skills_db import find_hard_skills, find_skills
 
 
-# Section headers we drop unconditionally (no skill content of any value).
+# Section headers we drop unconditionally.
 _BOILERPLATE_HEADERS = (
     "other requirements",
     "background check",
@@ -40,9 +40,18 @@ _BOILERPLATE_HEADERS = (
     "what we offer",
     "why join us",
     "why work here",
+    # "About the team" / similar — almost always intern perks + soft fluff that
+    # accidentally mention soft skills like "leadership" or "writing", which then
+    # leaked into required-skills. Drop unconditionally.
+    "about the team",
+    "about the role",
+    "a day in the life",
+    "what to expect",
+    "your day to day",
 )
 
-# About-us style headers — drop ONLY if the body has zero canonical skill mentions.
+# About-company style headers — drop ONLY if the body has zero HARD (non-soft)
+# skills (a stack mention is a real signal worth keeping; "leadership" is not).
 _ABOUT_US_HEADERS = (
     "about us",
     "who we are",
@@ -51,7 +60,8 @@ _ABOUT_US_HEADERS = (
     "the company",
     "about the company",
     "about microsoft",
-    "about the team",
+    "about amazon",
+    "about google",
 )
 
 # Section headers we always keep, even if they happen to match a drop pattern above.
@@ -110,6 +120,17 @@ def _is_header_line(line: str) -> bool:
         return True
     # Single capitalised alpha word → header (e.g. "Overview", "Qualifications")
     if len(s.split()) == 1 and s[0].isupper() and s.replace("-", "").isalpha():
+        return True
+    # Short capitalised line with no sentence punctuation → header
+    # (e.g. "About the team", "Key job responsibilities", "A day in the life",
+    # "Basic Qualifications", "Preferred Qualifications").
+    words = s.split()
+    if (1 <= len(words) <= 6
+            and s[-1] not in ".!?:"  # already handled trailing colon above
+            and "," not in s
+            and ";" not in s
+            and any(c.isalpha() for c in s)
+            and s[0].isupper()):
         return True
     return False
 
@@ -186,11 +207,14 @@ def clean_jd(text: str) -> tuple[str, dict]:
             return
         label, body = pending_about_us
         joined = "\n".join(body)
-        if find_skills(joined):
+        # Only keep if the section has HARD skills — soft skills like "leadership"
+        # or "writing" are too easy to trigger from perks like "Leadership Principles
+        # sessions" or "Amazon writing skills sessions".
+        if find_hard_skills(joined):
             kept_paragraphs.append(label)
             kept_paragraphs.extend(body)
         else:
-            sections_dropped.append(f"{label} (about-us, no skills mentioned)")
+            sections_dropped.append(f"{label} (about-us, no hard skills mentioned)")
         pending_about_us = None
 
     for para in paragraphs:
